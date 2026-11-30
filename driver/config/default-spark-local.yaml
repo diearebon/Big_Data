@@ -1,0 +1,183 @@
+# TPCx-AI Spark configuration for LOCAL MODE (single Mac, simulated multi-node)
+# Uses spark-submit --master local[*] — no YARN/HDFS needed
+# Based on default-spark.yaml, adapted for Apple Silicon Mac (8GB RAM, 8 cores)
+
+local_fs: &LOCAL_FS
+  name: "local_fs"
+  create: "tools/python/create.sh $destination"
+  load: "tools/python/load.sh $destination $source"
+  copy: "cp -f $source $destination"
+  delete: "rm -rf $destination"
+  delete_parallel: "pssh -t 0 -P -h nodes rm -rf $destination"
+  download: 'cat $source/part-*.csv | awk ''BEGIN{f=""}{if($0!=f){print $0}if(NR==1){f=$0}}'' > $destination/predictions.csv'
+
+workload:
+  # Spark Standalone Cluster: 10 worker nodes (1 core, 500MB RAM each) on local Mac (8GB)
+  # Start cluster: see cluster-setup instructions
+  engine_base: "spark-submit
+    --master spark://127.0.0.1:7077
+    --deploy-mode client
+    --num-executors 10
+    --executor-cores 1
+    --executor-memory 600m
+    --conf spark.driver.bindAddress=127.0.0.1
+    --conf spark.executor.extraJavaOptions='-Xss128m'
+    --conf spark.kryoserializer.buffer.max=256m
+    --conf spark.rpc.message.maxSize=256
+    --driver-java-options '-Xss128m'
+    --driver-memory 512m"
+
+  engine_executable: &ENGINE "$engine_base
+    --jars '$tpcxai_home/lib/config-1.4.2.jar,$tpcxai_home/lib/threeten-extra-0.9.jar,$tpcxai_home/lib/scala_2.12/xgboost4j_2.12-1.5.0.jar,$tpcxai_home/lib/scala_2.12/xgboost4j-spark_2.12-1.5.0.jar,$tpcxai_home/lib/scala_2.12/scallop_2.12-4.1.0.jar,$tpcxai_home/lib/scala_2.12/akka-actor_2.12-2.5.32.jar,$tpcxai_home/lib/scala_2.12/sparkts_2.12-0.4.1.jar'"
+
+  engine_executable_ks: &ENGINE_KS "$engine_base
+    --jars '$tpcxai_home/lib/config-1.4.2.jar,$tpcxai_home/lib/threeten-extra-0.9.jar,$tpcxai_home/lib/scala_2.12/xgboost4j_2.12-1.5.0.jar,$tpcxai_home/lib/scala_2.12/xgboost4j-spark_2.12-1.5.0.jar,$tpcxai_home/lib/scala_2.12/scallop_2.12-4.1.0.jar,$tpcxai_home/lib/scala_2.12/akka-actor_2.12-2.5.32.jar,$tpcxai_home/lib/scala_2.12/sparkts_2.12-0.4.1.jar'"
+
+  training_template: &TRAINING_TEMPLATE "$training_engine --class $name lib/workload-assembly_2.12-0.1.jar --stage training --workdir $output $input/$file"
+  serving_template: &SERVING_TEMPLATE "$serving_engine --class $name lib/workload-assembly_2.12-0.1.jar --stage serving --workdir $model --output $output/$phase $input/$file"
+  serving_throughput_template: &SERVING_THROUGHPUT_TEMPLATE "$serving_engine --class $name lib/workload-assembly_2.12-0.1.jar --stage serving --workdir $model --output $output/$stream $input/$file"
+  training_data_url: &TRAINING_DATA_URL "output/data/training"
+  serving_data_url: &SERVING_DATA_URL "output/data/serving"
+  scoring_data_url: &SCORING_DATA_URL "output/data/scoring"
+  datagen_datastore: *LOCAL_FS
+  pdgf_node_parallel: False
+  pdgf_home: "lib/pdgf"
+  raw_data_url: "output/raw_data"
+  temp_dir: '/tmp/tpcxai'
+  usecases:
+    1:
+      name: "org.tpc.tpcxai.UseCase01"
+      training_engine: *ENGINE
+      serving_engine: *ENGINE
+      training_datastore: *LOCAL_FS
+      model_datastore: *LOCAL_FS
+      serving_datastore: *LOCAL_FS
+      output_datastore: *LOCAL_FS
+      training_template: "$training_engine --class $name lib/workload-assembly_2.12-0.1.jar --stage training --num_clusters 4 --workdir $output $input/order.csv $input/lineitem.csv $input/order_returns.csv"
+      serving_template: "$serving_engine --class $name lib/workload-assembly_2.12-0.1.jar --stage serving --workdir $model --output $output/$phase $input/order.csv $input/lineitem.csv $input/order_returns.csv"
+      serving_throughput_template: "$serving_engine --class $name lib/workload-assembly_2.12-0.1.jar --stage serving --workdir $model --output $output/$stream $input/order.csv $input/lineitem.csv $input/order_returns.csv"
+      training_data_url: *TRAINING_DATA_URL
+      serving_data_url: *SERVING_DATA_URL
+      scoring_data_url: *SCORING_DATA_URL
+      model_url: "output/model/uc01"
+      output_url: "output/output/uc01"
+      scoring_output_url: "output/scoring/uc01"
+    3:
+      name: "org.tpc.tpcxai.UseCase03"
+      training_engine: *ENGINE
+      serving_engine: *ENGINE
+      training_datastore: *LOCAL_FS
+      model_datastore: *LOCAL_FS
+      serving_datastore: *LOCAL_FS
+      output_datastore: *LOCAL_FS
+      training_template: "$training_engine --class $name lib/workload-assembly_2.12-0.1.jar --stage training --workdir $output $input/order.csv $input/lineitem.csv $input/product.csv"
+      serving_template: "$serving_engine --class $name lib/workload-assembly_2.12-0.1.jar --stage serving --workdir $model --output $output/$phase $input/store_dept.csv"
+      serving_throughput_template: "$serving_engine --class $name lib/workload-assembly_2.12-0.1.jar --stage serving --workdir $model --output $output/$stream $input/store_dept.csv"
+      training_data_url: *TRAINING_DATA_URL
+      serving_data_url: *SERVING_DATA_URL
+      scoring_data_url: *SCORING_DATA_URL
+      model_url: "output/model/uc03"
+      output_url: "output/output/uc03"
+      scoring_output_url: "output/scoring/uc03"
+    4:
+      name: "org.tpc.tpcxai.UseCase04"
+      training_engine: *ENGINE
+      serving_engine: *ENGINE
+      training_datastore: *LOCAL_FS
+      model_datastore: *LOCAL_FS
+      serving_datastore: *LOCAL_FS
+      output_datastore: *LOCAL_FS
+      training_template: *TRAINING_TEMPLATE
+      serving_template: *SERVING_TEMPLATE
+      serving_throughput_template: *SERVING_THROUGHPUT_TEMPLATE
+      training_data_url: *TRAINING_DATA_URL
+      serving_data_url: *SERVING_DATA_URL
+      scoring_data_url: *SCORING_DATA_URL
+      model_url: "output/model/uc04"
+      output_url: "output/output/uc04"
+      scoring_output_url: "output/scoring/uc04"
+    5:
+      name: "org.tpc.tpcxai.UseCase05"
+      training_engine: *ENGINE
+      serving_engine: *ENGINE
+      training_datastore: *LOCAL_FS
+      model_datastore: *LOCAL_FS
+      serving_datastore: *LOCAL_FS
+      output_datastore: *LOCAL_FS
+      training_template: *TRAINING_TEMPLATE
+      serving_template: *SERVING_TEMPLATE
+      serving_throughput_template: *SERVING_THROUGHPUT_TEMPLATE
+      training_data_url: *TRAINING_DATA_URL
+      serving_data_url: *SERVING_DATA_URL
+      scoring_data_url: *SCORING_DATA_URL
+      model_url: "output/model/uc05"
+      output_url: "output/output/uc05"
+      scoring_output_url: "output/scoring/uc05"
+    6:
+      name: "org.tpc.tpcxai.UseCase06"
+      training_engine: *ENGINE
+      serving_engine: *ENGINE
+      training_datastore: *LOCAL_FS
+      model_datastore: *LOCAL_FS
+      serving_datastore: *LOCAL_FS
+      output_datastore: *LOCAL_FS
+      training_template: *TRAINING_TEMPLATE
+      serving_template: *SERVING_TEMPLATE
+      serving_throughput_template: *SERVING_THROUGHPUT_TEMPLATE
+      training_data_url: *TRAINING_DATA_URL
+      serving_data_url: *SERVING_DATA_URL
+      scoring_data_url: *SCORING_DATA_URL
+      model_url: "output/model/uc06"
+      output_url: "output/output/uc06"
+      scoring_output_url: "output/scoring/uc06"
+    7:
+      name: "org.tpc.tpcxai.UseCase07"
+      training_engine: *ENGINE
+      serving_engine: *ENGINE
+      training_datastore: *LOCAL_FS
+      model_datastore: *LOCAL_FS
+      serving_datastore: *LOCAL_FS
+      output_datastore: *LOCAL_FS
+      training_template: "$training_engine --class $name lib/workload-assembly_2.12-0.1.jar --stage training --num-blocks 20 --workdir $output $input/$file"
+      serving_template: *SERVING_TEMPLATE
+      serving_throughput_template: *SERVING_THROUGHPUT_TEMPLATE
+      training_data_url: *TRAINING_DATA_URL
+      serving_data_url: *SERVING_DATA_URL
+      scoring_data_url: *SCORING_DATA_URL
+      model_url: "output/model/uc07"
+      output_url: "output/output/uc07"
+      scoring_output_url: "output/scoring/uc07"
+    8:
+      name: "org.tpc.tpcxai.UseCase08"
+      training_engine: *ENGINE
+      serving_engine: *ENGINE
+      training_datastore: *LOCAL_FS
+      model_datastore: *LOCAL_FS
+      serving_datastore: *LOCAL_FS
+      output_datastore: *LOCAL_FS
+      training_template: "$training_engine --class $name lib/workload-assembly_2.12-0.1.jar --stage training --num-workers 1 --num-threads 1 --num-rounds 100 --workdir $output $input/order.csv $input/lineitem.csv $input/product.csv"
+      serving_template: "$serving_engine --class $name lib/workload-assembly_2.12-0.1.jar --stage serving --num-workers 1 --num-threads 1 --workdir $model --output $output/$phase $input/order.csv $input/lineitem.csv $input/product.csv"
+      serving_throughput_template: "$serving_engine --class $name lib/workload-assembly_2.12-0.1.jar --stage serving --num-workers 1 --num-threads 1 --workdir $model --output $output/$stream $input/order.csv $input/lineitem.csv $input/product.csv"
+      training_data_url: *TRAINING_DATA_URL
+      serving_data_url: *SERVING_DATA_URL
+      scoring_data_url: *SCORING_DATA_URL
+      model_url: "output/model/uc08"
+      output_url: "output/output/uc08"
+      scoring_output_url: "output/scoring/uc08"
+    10:
+      name: "org.tpc.tpcxai.UseCase10"
+      training_engine: *ENGINE
+      serving_engine: *ENGINE
+      training_datastore: *LOCAL_FS
+      model_datastore: *LOCAL_FS
+      serving_datastore: *LOCAL_FS
+      output_datastore: *LOCAL_FS
+      training_template: "$training_engine --class $name lib/workload-assembly_2.12-0.1.jar --stage training --workdir $output $input/financial_account.csv $input/financial_transactions.csv"
+      serving_template: "$serving_engine --class $name lib/workload-assembly_2.12-0.1.jar --stage serving --workdir $model --output $output/$phase $input/financial_account.csv $input/financial_transactions.csv"
+      serving_throughput_template: "$serving_engine --class $name lib/workload-assembly_2.12-0.1.jar --stage serving --workdir $model --output $output/$stream $input/financial_account.csv $input/financial_transactions.csv"
+      training_data_url: *TRAINING_DATA_URL
+      serving_data_url: *SERVING_DATA_URL
+      scoring_data_url: *SCORING_DATA_URL
+      model_url: "output/model/uc10-spark"
+      output_url: "output/output/uc10-spark"
+      scoring_output_url: "output/scoring/uc10-spark"

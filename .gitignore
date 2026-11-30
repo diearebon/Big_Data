@@ -1,0 +1,6 @@
+lib/
+output/
+data-gen/
+logs/
+__pycache__/
+*.pyc
