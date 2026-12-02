@@ -146,8 +146,3 @@ The available evidence indicates that the **UC10 model quality evaluation was su
 
 The main limitation is that **`AIUCpm@1.0` was not obtained**. As a result, the experiment supports reporting partial use-case results, but not the overall benchmark performance. The next documentation step is to include the exact commands, files, and logs needed to ensure reproducibility.
 
-## References
-
-- Transaction Processing Performance Council (TPC), **TPCx-AI Benchmark**: https://www.tpc.org/tpcx-ai/default5.asp
-- TPC, **TPCx-AI Standard Specification**, sections on *Use Case 10 – Fraud Detection* and performance metrics: https://www.tpc.org/TPC_Documents_Current_Versions/pdf/TPCX-AI_v1.0.3.1.pdf
-- XML configuration files and terminal logs provided by the team.
