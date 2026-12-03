@@ -123,15 +123,3 @@ Change the scale factor with `-sf` on the command line, or set `TPCxAI_SCALE_FAC
 ## Authors
 
 Team 1: Athira Hadriana Binti Azman, Hannah Safiah Binti Saharani, Diego Arechiga Bonilla, Kaitlyn Bresnan, Pamela Beatriz Mendez Lopez, and Valentina Castilla Melgoza.
-
-## License
-
-TPCx-AI components are distributed by the Transaction Processing Performance Council under its End-User License Agreement (EULA). See `EULA.txt` in the kit.
-
-## References
-
-* Brücke, C., Härtling, P., Escobar Palacios, R. D., Patel, H., and Rabl, T. (2023). TPCx-AI: An Industry Standard Benchmark for Artificial Intelligence and Machine Learning Systems. *Proceedings of the VLDB Endowment*, 16(12), 3649-3661. https://doi.org/10.14778/3611540.3611554
-* Transaction Processing Performance Council (2024). TPC Express AI (TPCx-AI) Standard Specification, Revision 2.0.0.
-* Transaction Processing Performance Council (2026). TPCx-AI Homepage. https://www.tpc.org/tpcx-ai/default5.asp
-* Apache Spark documentation: Tuning. https://spark.apache.org/docs/latest/tuning.html
-* XGBoost documentation: Parameters. https://xgboost.readthedocs.io/en/stable/parameter.html
